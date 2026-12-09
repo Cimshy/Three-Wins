@@ -43,6 +43,14 @@ python build2.py --out dist/index.html    # CI 用：直接输出到 dist/
 
 Pages 源已设为「GitHub Actions」，线上地址：https://cimshy.github.io/Three-Wins/
 
+## 安全与隐私
+
+- **无后端、无埋点**：整个应用只有一个 HTML 文件，没有 `fetch` / `XMLHttpRequest` / WebSocket，不加载任何第三方脚本、字体或统计代码。唯一的出站链接是指向抖音原始视频的「原视频」按钮。
+- **CSP 收紧**：页面头部的 `Content-Security-Policy` 限制为 `default-src 'self'`，图片 / 媒体仅允许 `data:` 与 `blob:`（本地背景图、背景音乐需要），`connect-src 'none'` 禁止任何网络请求，`frame-ancestors 'none'` 防止被 iframe 嵌套，并设置 `referrer: no-referrer` 不外泄来源。
+- **XSS 防护**：所有入库文案渲染前统一走 `esc()`（转义 `& < > " '`），标题 / 正文用 `textContent` 写入；外链统一经 `safeUrl()` 只放行 `http(s)`，非 http(s) 协议直接隐藏按钮。
+- **数据只在本机**：主题、背景图 / 视频、背景音乐、收藏、自动播放设置全部存在浏览器 `localStorage`（键 `sange_theme_v2`），不会上传到任何服务器；上传的音乐以 dataURL 存放，文件较大时可能超出配额而只在本标签页生效。
+- **公网发布注意**：仓库与 Pages 均为公开，页面内容整理自公开短视频的口播文案，版权归原作者。若你是原作者不希望被收录，开 issue 告知即可删除对应条目。
+
 ## 说明
 
 内容来自公开短视频平台的口播整理，仅作个人浏览归档。
