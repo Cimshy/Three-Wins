@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <title>三格窗</title>
 <style>
   :root{
@@ -725,7 +727,14 @@ try{ fav = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); }catch(e)
 function saveFav(){ try{ localStorage.setItem(FAV_KEY, JSON.stringify([...fav])); }catch(e){} }
 
 function fmtNum(n){ return n >= 10000 ? (n/10000).toFixed(1).replace(/\.0$/,"") + "万" : String(n); }
-function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+/* 只允许 http/https 链接，避免数据里出现 javascript: 之类协议 */
+function safeUrl(u){
+  try{
+    const p = new URL(String(u), location.href);
+    return (p.protocol === "http:" || p.protocol === "https:") ? p.href : "";
+  }catch(e){ return ""; }
+}
 
 const state = { view:"meme", q:"", favOnly:false };
 
@@ -1045,8 +1054,9 @@ function updateFoot(){
     $("#meta").innerHTML = "第 <b>" + no + "</b> / " + n + " 篇 · " + esc(e.raw.k) + " · ♥ " + fmtNum(e.raw.l) + " · " + e.raw.d;
   }
   $("#bfav").textContent = fav.has(e.key) ? "★ 已收藏" : "收藏";
-  $("#blink").hidden = !e.url;
-  if(e.url) $("#blink").href = e.url;
+  const bu = safeUrl(e.url);
+  $("#blink").hidden = !bu;
+  if(bu) $("#blink").href = bu;
 }
 
 /* ===== 复制 / 提示 ===== */
@@ -1086,7 +1096,9 @@ function openStory(s){
   $("#dtitle").textContent = s.t;
   $("#dmeta").textContent = "来源：抖音 · 口播转写整理";
   $("#dbody").textContent = s.b;
-  $("#dlink").href = s.u;
+  const dl = $("#dlink"), du = safeUrl(s.u);
+  dl.href = du || "#";
+  dl.hidden = !du;
   $("#dfav").textContent = fav.has("s:" + s.t) ? "★ 已收藏" : "收藏";
   storyClosing = false;
   const card = $(".dcard");
