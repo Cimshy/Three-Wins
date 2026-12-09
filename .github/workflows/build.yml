@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -33,16 +35,25 @@ jobs:
         run: python build2.py --out dist/index.html
 
       - name: Commit dist
+        continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add dist/index.html
           if git diff --cached --quiet; then
             echo "dist 无变化"
-          else
-            git commit -m "chore(build): 更新 dist/index.html"
-            git push
+            exit 0
           fi
+          git commit -m "chore(build): 更新 dist/index.html"
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin main && git push origin main; then
+              echo "pushed"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "推送失败，产物已在 Pages 部署中"
+          exit 0
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
