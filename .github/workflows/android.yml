@@ -50,23 +50,23 @@ jobs:
           echo "$KS_B64" | base64 -d > app/threewins-release.jks
           cat >> app/build.gradle <<'EOF'
 
-android {
-    signingConfigs {
-        release {
-            storeFile file("threewins-release.jks")
-            storePassword System.getenv("KS_PASS")
-            keyAlias System.getenv("KS_ALIAS")
-            keyPassword System.getenv("KS_KEY_PASS")
-        }
-    }
-    buildTypes {
-        release {
-            signingConfig signingConfigs.release
-            minifyEnabled false
-        }
-    }
-}
-EOF
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("threewins-release.jks")
+                      storePassword System.getenv("KS_PASS")
+                      keyAlias System.getenv("KS_ALIAS")
+                      keyPassword System.getenv("KS_KEY_PASS")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
 
       - name: 构建签名 APK
         working-directory: ${{ env.APP_DIR }}/android
