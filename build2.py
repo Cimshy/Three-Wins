@@ -4,6 +4,13 @@ SRC = os.path.join(os.path.dirname(__file__), "_v1", "index.html")
 TPL = os.path.join(os.path.dirname(__file__), "template2.html")
 OUT = os.path.join(os.path.dirname(__file__), "三格窗-v3.html")
 
+if not os.path.exists(SRC):
+    SRC = os.path.join(os.path.dirname(__file__), "v1", "index.html")
+
+# 可选：--out 指定输出路径（CI 里用来生成 dist/index.html）
+if "--out" in sys.argv:
+    OUT = sys.argv[sys.argv.index("--out") + 1]
+
 html = io.open(SRC, encoding="utf-8").read()
 
 def grab(name):
@@ -70,5 +77,8 @@ out = (tpl
        .replace("__EMO__", dump(data["EMO"]))
        .replace("__STORIES__", dump(data["STORIES"])))
 
+_dir = os.path.dirname(os.path.abspath(OUT))
+if _dir and not os.path.isdir(_dir):
+    os.makedirs(_dir)
 io.open(OUT, "w", encoding="utf-8", newline="\n").write(out)
 print("written", OUT, len(out))
