@@ -1,6 +1,7 @@
 name: build-android
 
-# 构建可安装的 debug APK（自带 debug 签名，任意安卓机可直接装）
+# 构建正式签名 APK（release）
+# 签名所需 secrets：ANDROID_KEYSTORE_B64 / ANDROID_STORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD
 
 on:
   workflow_dispatch:
@@ -40,22 +41,56 @@ jobs:
           npm install --no-audit --no-fund
           npx cap sync android
 
-      - name: 构建 APK
+      - name: 写入签名配置
         working-directory: ${{ env.APP_DIR }}/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          set -e
+          echo "$KS_B64" | base64 -d > app/threewins-release.jks
+          cat >> app/build.gradle <<'EOF'
+
+android {
+    signingConfigs {
+        release {
+            storeFile file("threewins-release.jks")
+            storePassword System.getenv("KS_PASS")
+            keyAlias System.getenv("KS_ALIAS")
+            keyPassword System.getenv("KS_KEY_PASS")
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+EOF
+
+      - name: 构建签名 APK
+        working-directory: ${{ env.APP_DIR }}/android
+        env:
+          KS_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon -q
-          ls -lh app/build/outputs/apk/debug/
+          ./gradlew assembleRelease --no-daemon -q
+          ls -lh app/build/outputs/apk/release/
 
-      - name: 重命名
+      - name: 重命名并核对签名
+        working-directory: ${{ env.APP_DIR }}/android
         run: |
           set -e
-          cp "$APP_DIR/android/app/build/outputs/apk/debug/app-debug.apk" "ThreeWins-1.0.0-debug.apk"
-          ls -lh ThreeWins-1.0.0-debug.apk
+          OUT="$GITHUB_WORKSPACE/ThreeWins-1.0.0-release.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$OUT"
+          ls -lh "$OUT"
+          keytool -printcert -jarfile "$OUT" | head -8
 
       - uses: actions/upload-artifact@v4
         with:
-          name: three-wins-apk
-          path: ThreeWins-1.0.0-debug.apk
+          name: three-wins-apk-release
+          path: ThreeWins-1.0.0-release.apk
           if-no-files-found: error
