@@ -1,4 +1,10 @@
+node_modules/
+ios-src/ios/App/Pods/
+ios-src/ios/App/build/
+ios-src/ios/App/App/public/
+ios-src/ios/DerivedData/
+*.xcuserstate
+xcuserdata/
 _payload/
-*.zip
 .DS_Store
 Thumbs.db
