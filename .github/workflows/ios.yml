@@ -1,0 +1,74 @@
+name: build-ios
+
+# 在 macOS runner 上构建未签名的 iOS .ipa
+# 产物需自行用 AltStore / Sideloadly / Xcode 以个人 Apple ID 签名后安装
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios-src/**"
+      - ".github/workflows/ios.yml"
+
+env:
+  APP_DIR: ios-src
+
+jobs:
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 生成网页产物
+        run: |
+          set -e
+          python3 build2.py --out "$APP_DIR/www/index.html"
+          ls -lh "$APP_DIR/www/index.html"
+
+      - name: 安装依赖并同步
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -e
+          npm install --no-audit --no-fund
+          npx cap copy ios
+
+      - name: pod install
+        working-directory: ${{ env.APP_DIR }}/ios/App
+        run: |
+          set -e
+          pod install --repo-update
+
+      - name: 构建（不签名）
+        working-directory: ${{ env.APP_DIR }}/ios/App
+        run: |
+          set -e
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: 打包 ipa
+        run: |
+          set -e
+          APP_PATH="$APP_DIR/ios/App/build/Build/Products/Release-iphoneos/App.app"
+          ls -d "$APP_PATH"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry "Three-Wins-unsigned.ipa" Payload
+          ls -lh "Three-Wins-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: three-wins-ipa
+          path: Three-Wins-unsigned.ipa
+          if-no-files-found: error
