@@ -38,7 +38,7 @@ jobs:
         run: |
           set -e
           npm install --no-audit --no-fund
-          npx cap copy android
+          npx cap sync android
 
       - name: 构建 APK
         working-directory: ${{ env.APP_DIR }}/android
