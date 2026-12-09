@@ -3,6 +3,10 @@ ios-src/ios/App/Pods/
 ios-src/ios/App/build/
 ios-src/ios/App/App/public/
 ios-src/ios/DerivedData/
+android-src/android/.gradle/
+android-src/android/build/
+android-src/android/app/build/
+android-src/android/local.properties
 *.xcuserstate
 xcuserdata/
 _payload/
