@@ -41,6 +41,31 @@ python build2.py --out dist/index.html    # CI 用：直接输出到 dist/
 2. 若产物有变化，以 `chore(build)` 提交回 `dist/index.html`；
 3. 用 `actions/deploy-pages` 把 `dist/` 发布到 GitHub Pages。
 
+## 桌面版（Windows）
+
+`_exe/app.py` 用 pywebview（Edge WebView2）把单文件页面包成一个原生窗口，偏好存在 `%LOCALAPPDATA%\ThreeWins`。
+
+```bash
+pip install pywebview pyinstaller
+cd _exe
+pyinstaller --noconfirm --onefile --windowed --name "三个窗" --icon icon.ico --add-data "三格窗-v3.html;." app.py
+```
+
+产物 `dist/三个窗.exe`（约 12 MB，免安装）；外链用系统默认浏览器打开。
+
+## iOS 版
+
+`ios-src/` 是 Capacitor 7 工程（Bundle ID `com.cimshy.threewins`，最低 iOS 14）。网页产物由 `build2.py` 生成后 `npx cap copy ios` 同步进 `ios/App/App/public`。
+
+`.github/workflows/ios.yml`（`runs-on: macos-15`）会构建**未签名**的 ipa：checkout → 生成网页 → npm install + cap copy → pod install → `xcodebuild CODE_SIGNING_ALLOWED=NO` → 打包 `Payload/App.app` → 上传 artifact。
+
+未签名 ipa 不能直接装，需自行签名（任选其一）：
+
+- **Sideloadly / AltStore / SideStore**：用个人 Apple ID 签名后通过数据线或无线安装，免费账号有效期 7 天；
+- **Xcode**：用自己的 Team 打开 `ios-src/ios/App/App.xcworkspace`，选真机直接 Run。
+
+另外，网页本身也做了 iOS 主屏幕适配（`apple-mobile-web-app-capable` + 图标），可以在 Safari 里「添加到主屏幕」得到一个全屏版本，不需要签名。
+
 Pages 源已设为「GitHub Actions」，线上地址：https://cimshy.github.io/Three-Wins/
 
 ## 安全与隐私
