@@ -29,10 +29,19 @@
 ## 构建
 
 ```bash
-python build2.py
+python build2.py                          # 输出 三格窗-v3.html（本地调试用）
+python build2.py --out dist/index.html    # CI 用：直接输出到 dist/
 ```
 
-输出 `三格窗-v3.html`，重命名为 `index.html` 即可替换线上文件。
+## 自动构建
+
+`.github/workflows/build.yml`：push 到 `main`（或手动触发）后
+
+1. 跑 `build2.py --out dist/index.html` 生成单文件应用；
+2. 若产物有变化，以 `chore(build)` 提交回 `dist/index.html`；
+3. 用 `actions/deploy-pages` 把 `dist/` 发布到 GitHub Pages。
+
+Pages 源已设为「GitHub Actions」，线上地址：https://cimshy.github.io/Three-Wins/
 
 ## 说明
 
