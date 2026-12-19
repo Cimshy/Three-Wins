@@ -812,12 +812,21 @@ function createDrum(cfg){
     }
   };
 
+  /* 底栏跟随当前居中的那张卡 */
+  d.syncFoot = function(){
+    const ci = this.index();
+    if(ci === this.lastInt) return;
+    this.lastInt = ci;
+    if(state.view === this.key) updateFoot();
+  };
+
   d.tick = function(){
     const diff = this.target - this.cur;
     if(Math.abs(diff) > 0.0008) this.cur += diff * 0.18;
     else this.cur = this.target;
     this.build();
     this.paint();
+    this.syncFoot();
     if(this.cur !== this.target) this.raf = requestAnimationFrame(()=>d.tick());
     else { this.raf = null; this.paint(); }
   };
@@ -825,7 +834,7 @@ function createDrum(cfg){
   d.goTo = function(v, force){
     if(!this.list.length) return;
     this.target = v;
-    if(force){ this.cur = v; this._key = ""; this.build(); this.paint(); }
+    if(force){ this.cur = v; this._key = ""; this.build(); this.paint(); this.syncFoot(); }
     if(!this.raf) this.raf = requestAnimationFrame(()=>d.tick());
   };
   d.step = function(delta){ this.goTo(Math.round(this.target) + delta); };
@@ -880,9 +889,9 @@ function createDrum(cfg){
   };
   d.setData = function(list){
     this.list = list; this.cur = 0; this.target = 0;
-    this.faces = []; this._key = "";
+    this.faces = []; this._key = ""; this.lastInt = -1;
     root.innerHTML = "";
-    this.build(); this.paint();
+    this.build(); this.paint(); this.syncFoot();
   };
   d.refresh = function(){
     this._key = "";
@@ -1099,6 +1108,7 @@ function hideHint(k){
 let storyClosing = false, lastMouseX = null;
 document.addEventListener("mousemove", e=>{ lastMouseX = e.clientX; }, {passive:true});
 function openStory(s){
+  updateFoot();
   $("#dchip").textContent = s.k;
   $("#dlike").innerHTML = "♥ " + fmtNum(s.l) + " · " + s.d;
   $("#dtitle").textContent = s.t;
