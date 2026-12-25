@@ -587,6 +587,28 @@
 
     </section>
 
+<section class="card"><div class="cTitle">故事全文自动收起</div>
+    <div class="row">
+      <span>读完自动收起</span>
+      <div class="seg2" id="storyAutoSeg">
+        <button data-v="1" class="on">开</button>
+        <button data-v="0">关</button>
+      </div>
+    </div>
+    <div class="row">
+      <span>展开多久收起</span>
+      <input type="range" id="readSec" min="20" max="180" step="10" value="60">
+      <b id="readSecVal" style="font-size:11.5px;color:var(--text);min-width:34px;text-align:right">60s</b>
+    </div>
+    <div class="row">
+      <span>收起后多久翻下一条</span>
+      <input type="range" id="closeSec" min="20" max="180" step="10" value="60">
+      <b id="closeSecVal" style="font-size:11.5px;color:var(--text);min-width:34px;text-align:right">60s</b>
+    </div>
+    <p class="hint2">全文展开后到点自动收起；收起后再过设定时间，自动滚到下一条故事。你手动翻动时，这次自动翻页会被取消。</p>
+
+    </section>
+
 <section class="card"><div class="cTitle">梗 / 情感自动翻页</div>
     <div class="row">
       <span>停手自动随机下一条</span>
@@ -653,6 +675,7 @@ const THEMES = [
 ];
 const PREF_KEY = "sange_theme_v2";
 let pref = {theme:"mono", tint:30, ink:"auto", media:"", auto:true, autoSec:5, autoNext:true, autoNextSec:6,
+            storyAuto:true, readSec:60, closeSec:60,
             bgm:"", vol:45, snd:true, vidSnd:true};
 try{ Object.assign(pref, JSON.parse(localStorage.getItem(PREF_KEY) || "{}")); }catch(e){}
 function savePref(){
@@ -902,6 +925,7 @@ function createDrum(cfg){
   let acc = 0;
   view.addEventListener("wheel", e=>{
     e.preventDefault();
+    userTouchedStory();
     d.stopRoll();
     acc += e.deltaY;
     while(Math.abs(acc) >= 90){
@@ -926,6 +950,7 @@ function createDrum(cfg){
   }
 
   view.addEventListener("pointerdown", e=>{
+    userTouchedStory();
     d.stopRoll();
     dragging = true; sy = e.clientY; sc = d.target;
     downFace = e.target.closest(".face");
@@ -1106,9 +1131,35 @@ function hideHint(k){
 
 /* ===== 故事全文 ===== */
 let storyClosing = false, lastMouseX = null;
+let storyTimer = null, nextStoryTimer = null;
+function clampLongSec(v, dft){
+  const s = Number(v);
+  if(!s || isNaN(s)) return dft;
+  return Math.max(10, Math.min(600, s));
+}
+function cancelStoryAuto(){ clearTimeout(nextStoryTimer); nextStoryTimer = null; }
+function armStoryClose(){
+  clearTimeout(storyTimer); storyTimer = null;
+  if(!pref.storyAuto) return;
+  storyTimer = setTimeout(()=>{ storyTimer = null; closeStory(); }, clampLongSec(pref.readSec, 60) * 1000);
+}
+function armStoryNext(){
+  cancelStoryAuto();
+  if(!pref.storyAuto) return;
+  nextStoryTimer = setTimeout(()=>{
+    nextStoryTimer = null;
+    if(state.view !== "story") return;
+    if(document.hidden) return;
+    if($("#sdetail").classList.contains("on")) return;
+    if($("#sheet").classList.contains("on")) return;
+    const d = drums.story;
+    if(d.list.length > 1) d.step(1);
+  }, clampLongSec(pref.closeSec, 60) * 1000);
+}
 document.addEventListener("mousemove", e=>{ lastMouseX = e.clientX; }, {passive:true});
 function openStory(s){
   updateFoot();
+  cancelStoryAuto();
   $("#dchip").textContent = s.k;
   $("#dlike").innerHTML = "♥ " + fmtNum(s.l) + " · " + s.d;
   $("#dtitle").textContent = s.t;
@@ -1131,6 +1182,7 @@ function openStory(s){
   $("#sdetail").classList.remove("turning");
   $("#sdetail").classList.add("on");
   card.scrollTop = 0;
+  armStoryClose();
 }
 
 /* 关闭：无动效，直接收掉 */
@@ -1148,7 +1200,12 @@ function closeStory(){
   wrap.classList.remove("turning");
   wrap.classList.remove("on");
   storyClosing = false;
+  clearTimeout(storyTimer); storyTimer = null;
+  armStoryNext();
 }
+
+/* 用户自己动手翻/点，就取消这次自动翻页 */
+function userTouchedStory(){ cancelStoryAuto(); }
 
 /* ===== 主题面板 ===== */
 function openSheet(){ $("#scrim").classList.add("on"); $("#sheet").classList.add("on"); }
@@ -1226,7 +1283,37 @@ function syncAutoUI(){
   $("#nextSecVal").textContent = pref.autoNextSec + "s";
   $("#nextSec").disabled = !pref.autoNext;
   $("#nextSec").style.opacity = pref.autoNext ? "1" : "0.4";
+
+  $$("#storyAutoSeg button").forEach(b=>b.classList.toggle("on", (b.dataset.v === "1") === !!pref.storyAuto));
+  $("#readSec").value = pref.readSec;
+  $("#readSecVal").textContent = pref.readSec + "s";
+  $("#readSec").disabled = !pref.storyAuto;
+  $("#readSec").style.opacity = pref.storyAuto ? "1" : "0.4";
+  $("#closeSec").value = pref.closeSec;
+  $("#closeSecVal").textContent = pref.closeSec + "s";
+  $("#closeSec").disabled = !pref.storyAuto;
+  $("#closeSec").style.opacity = pref.storyAuto ? "1" : "0.4";
 }
+
+$("#storyAutoSeg").addEventListener("click", e=>{
+  const b = e.target.closest("button");
+  if(!b) return;
+  pref.storyAuto = b.dataset.v === "1";
+  syncAutoUI(); savePref();
+  if(!pref.storyAuto){ clearTimeout(storyTimer); storyTimer = null; cancelStoryAuto(); }
+  else if($("#sdetail").classList.contains("on")) armStoryClose();
+});
+$("#readSec").addEventListener("input", e=>{
+  pref.readSec = +e.target.value;
+  $("#readSecVal").textContent = pref.readSec + "s";
+  savePref();
+  if($("#sdetail").classList.contains("on")) armStoryClose();
+});
+$("#closeSec").addEventListener("input", e=>{
+  pref.closeSec = +e.target.value;
+  $("#closeSecVal").textContent = pref.closeSec + "s";
+  savePref();
+});
 
 $("#pickMedia").addEventListener("click", ()=>$("#file").click());
 $("#file").addEventListener("change", e=>{
@@ -1294,6 +1381,7 @@ $("#sndBtn").addEventListener("click", ()=>{
 
 /* ===== 视图切换 ===== */
 function setView(v){
+  if(state.view !== "story" || v !== "story") cancelStoryAuto();
   state.view = v;
   $$(".segbtn").forEach(b=>b.classList.toggle("on", b.dataset.v === v));
   $$(".view").forEach(s=>s.classList.toggle("on", s.id === "v-" + v));
@@ -1358,8 +1446,8 @@ $("#seg").addEventListener("click", e=>{
   if(b) setView(b.dataset.v);
 });
 
-$("#gprev").addEventListener("click", ()=>drums[state.view].step(-1));
-$("#gnext").addEventListener("click", ()=>drums[state.view].step(1));
+$("#gprev").addEventListener("click", ()=>{ userTouchedStory(); drums[state.view].step(-1); });
+$("#gnext").addEventListener("click", ()=>{ userTouchedStory(); drums[state.view].step(1); });
 
 $("#rand").addEventListener("click", ()=>{
   const d = drums[state.view];
